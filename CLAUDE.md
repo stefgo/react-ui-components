@@ -414,6 +414,11 @@ comes in through another one. A security update comes at once (that needs
 *Dependabot alerts* on and *Dependabot security updates* off). A new Node major is never
 merged on its own.
 
+Once a day, before Renovate, the same runner moves `main` to `dev` by fast forward — but
+only while everything `dev` is ahead by are green commits of the bot. A commit of your own
+on `dev` holds that, and every later update with it, until `dev` is merged by hand. So
+`git pull` before working on either branch. Nothing is released by it.
+
 The commit type says whether an update releases. An update of the `dependencies` is
 `fix(deps):` — with `bump: auto` a patch — and Renovate writes it into `.release/next.md`
 itself, under *Dependency updates*. The devDependencies, npm and Node are `chore(deps):`,
