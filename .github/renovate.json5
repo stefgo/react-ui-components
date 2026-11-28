@@ -27,5 +27,17 @@
         commands: [],
       },
     },
+    {
+      // The preset and cn are built for Tailwind 3: its theme scales, and what a
+      // bare "outline" means. Tailwind 4 is a migration of its own.
+      matchPackageNames: ["tailwindcss"],
+      allowedVersions: "<4",
+    },
+    {
+      // typescript-eslint declares typescript ">=4.8.4 <6.1.0" as its peer, so
+      // npm ci fails with anything newer. Raise the bound once it accepts more.
+      matchPackageNames: ["typescript"],
+      allowedVersions: "<6.1",
+    },
   ],
 }

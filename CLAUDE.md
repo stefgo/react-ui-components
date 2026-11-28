@@ -21,11 +21,11 @@ npm run check:entry-points   # after a build: does package.json still match dist
 npx commitlint --from origin/main --to HEAD   # the same check .githooks/commit-msg runs
 ```
 
-Node 22 (`.nvmrc`) and npm 11 (`packageManager` in `package.json`) — both workflows
+Node 22 (`.nvmrc`) and npm 12 (`packageManager` in `package.json`) — both workflows
 read those two fields, so the toolchain is declared once. **The npm major matters:**
 npm 10 writes the optional peers of `@commitlint/read` into `package-lock.json` and
-npm 11 leaves them out, so a lockfile written by one makes `npm ci` fail under the
-other. CI installs the pinned npm before `npm ci` for exactly that reason.
+npm 11 and 12 leave them out, so a lockfile written by one side makes `npm ci` fail under
+the other. CI installs the pinned npm before `npm ci` for exactly that reason.
 
 The npm requirement lives in **`devEngines`, not `engines`**. `engines` is published
 and checked on every consumer's install, so `npm: ">=11"` there made each consumer on
@@ -423,7 +423,10 @@ no notes. **The lock file refresh is `chore(deps):` here**, against the preset:
 
 **`peerDependencies` are left alone**: the peer ranges are the library's promise to its
 users and move by hand, with a release that says so — Renovate only updates the
-devDependency the tests run against.
+devDependency the tests run against. Two devDependencies are held back: **Tailwind below
+4**, because the preset and `cn` are built for Tailwind 3, and **TypeScript below 6.1**,
+because `typescript-eslint` accepts nothing newer. Raise a bound in `renovate.json5`
+together with the change that makes it possible.
 
 #### The release notes are part of the commit
 
