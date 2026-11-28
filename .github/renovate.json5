@@ -16,5 +16,16 @@
       matchDepTypes: ["peerDependencies"],
       enabled: false,
     },
+    {
+      // The preset makes the lock file refresh a fix(deps) with a line in
+      // .release/next.md, because an image is built from the lock file. This
+      // library publishes none: a project that uses it resolves the ranges of
+      // package.json itself, so a release for a refresh would contain nothing.
+      matchUpdateTypes: ["lockFileMaintenance"],
+      semanticCommitType: "chore",
+      postUpgradeTasks: {
+        commands: [],
+      },
+    },
   ],
 }

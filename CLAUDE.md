@@ -414,11 +414,12 @@ comes in through another one. A security update comes at once (that needs
 *Dependabot alerts* on and *Dependabot security updates* off). A new Node major is never
 merged on its own.
 
-The commit type says whether an update releases. An update of the
-`dependencies` and the lock file refresh are `fix(deps):` — with `bump: auto` a patch — and
-Renovate writes them into `.release/next.md` itself, under *Dependency updates*. The
-devDependencies, npm and Node are `chore(deps):`, the actions `ci(deps):` (`chore(deps):`
-in the Monday group); they release nothing and add no notes.
+The commit type says whether an update releases. An update of the `dependencies` is
+`fix(deps):` — with `bump: auto` a patch — and Renovate writes it into `.release/next.md`
+itself, under *Dependency updates*. The devDependencies, npm and Node are `chore(deps):`,
+the actions `ci(deps):` (`chore(deps):` in the Monday group); they release nothing and add
+no notes. **The lock file refresh is `chore(deps):` here**, against the preset:
+`package-lock.json` is not published, so a release for it would contain nothing.
 
 **`peerDependencies` are left alone**: the peer ranges are the library's promise to its
 users and move by hand, with a release that says so — Renovate only updates the
