@@ -406,13 +406,20 @@ and the `checks` job already built once as a check.
 **Renovate keeps the dependencies current** — the actions, the npm packages and the Node
 version in `.nvmrc`. It runs centrally from `stefgo/renovate-config`, whose preset `:react`
 holds the rules; `.github/renovate.json5` only connects this repository. On Mondays it
-opens one pull request for every minor and patch update and one per major, against `dev`;
-it merges a pull request itself once every check is green and leaves a red one open. The
-lock file is refreshed every Monday too, which is what fixes a vulnerability in a package
-that only comes in through another one. A security update comes at once (that needs
-*Dependabot alerts* on and *Dependabot security updates* off). Its commits are
-`ci(deps):` / `chore(deps):` and release nothing, so an update reaches the projects using
-the library with its next release. A new Node major is never merged on its own.
+opens, against `dev`, one pull request for the minor and patch updates of the
+`dependencies`, one for those of everything else, and one per major; it merges a pull
+request itself once every check is green and leaves a red one open. The lock file is
+refreshed every Monday too, which is what fixes a vulnerability in a package that only
+comes in through another one. A security update comes at once (that needs
+*Dependabot alerts* on and *Dependabot security updates* off). A new Node major is never
+merged on its own.
+
+The commit type says whether an update releases. An update of the
+`dependencies` and the lock file refresh are `fix(deps):` — with `bump: auto` a patch — and
+Renovate writes them into `.release/next.md` itself, under *Dependency updates*. The
+devDependencies, npm and Node are `chore(deps):`, the actions `ci(deps):` (`chore(deps):`
+in the Monday group); they release nothing and add no notes.
+
 **`peerDependencies` are left alone**: the peer ranges are the library's promise to its
 users and move by hand, with a release that says so — Renovate only updates the
 devDependency the tests run against.
