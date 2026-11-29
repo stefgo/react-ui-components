@@ -1,3 +1,9 @@
+## [4.12.1](https://github.com/stefgo/react-ui-components/compare/v4.12.0...v4.12.1) (2026-11-29)
+
+### Dependency updates
+
+- Locked dependencies refreshed to the newest versions their ranges allow
+
 ## [4.12.0](https://github.com/stefgo/react-ui-components/compare/v4.11.0...v4.12.0) (2026-10-25)
 
 ### StatCardGrid: a row of stat cards that fits its space
