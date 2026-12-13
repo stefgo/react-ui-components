@@ -13,3 +13,4 @@ Nothing inside an HTML comment is published.
 ### Dependency updates
 
 - Locked dependencies refreshed to the newest versions their ranges allow
+- `tailwind-merge` 3.7.1 → 3.7.3
