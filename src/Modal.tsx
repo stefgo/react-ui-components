@@ -1,7 +1,8 @@
-import { ReactNode, useId } from 'react';
+import { KeyboardEvent, ReactNode, RefObject, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useMenuBehavior } from './hooks/useMenuBehavior';
+import { firstFocusable } from './hooks/focusable';
 import { ICON_SIZE } from './types';
 import { cn } from './utils';
 import { FOCUS_RING, FOCUS_RING_NONE } from './focus';
@@ -43,6 +44,23 @@ export interface ModalProps {
     closeOnEscape?: boolean;
     /** Hides the × button. Escape still closes it unless `closeOnEscape` is off; leave it on unless the dialog is truly modal. */
     hideCloseButton?: boolean;
+    /**
+     * The element that takes focus on opening. Without it a field with `autoFocus`
+     * keeps the focus it took, and otherwise the first control of the body takes it,
+     * then the first of the footer, and the × button only when there is nothing else
+     * -- Return on it would close the dialog the moment it opened.
+     */
+    initialFocus?: RefObject<HTMLElement | null>;
+    /**
+     * Return anywhere in the dialog runs the primary action. For a dialog that is no
+     * `<form>`: a choice, a picker. A form submits on Return by itself; leave this out there.
+     *
+     * Not on a button or a link, which act on Return themselves, nor in a textarea, nor
+     * when a control inside has used the key already (`preventDefault`), nor with a
+     * modifier held or while an input method is composing. Check what the primary
+     * button checks before acting: a disabled button is no reason Return cannot fire.
+     */
+    onEnter?: () => void;
     closeLabel?: string;
     className?: string;
     classNames?: ModalClassNames;
@@ -56,9 +74,15 @@ const SIZES: Record<ModalSize, string> = {
     full: 'max-w-[calc(100vw-2rem)]'
 };
 
+/** Elements Return already means something on, so `onEnter` leaves them alone. */
+const ACTS_ON_ENTER = 'button, a[href], textarea, [role="button"], [role="link"]';
+
 /**
  * A modal dialog: focus is trapped inside, Escape closes it, the page behind it
  * does not scroll, and focus returns to whatever opened it.
+ *
+ * Escape belongs to the dialog on top: a confirmation opened over this one closes
+ * by itself.
  *
  * All of that already lived in `useMenuBehavior`, which `MobileMoreSheet` uses
  * for the same purpose. What is new here is the portal, the size scale and the
@@ -75,22 +99,43 @@ export const Modal = ({
     closeOnOverlayClick = true,
     closeOnEscape = true,
     hideCloseButton = false,
+    initialFocus,
+    onEnter,
     closeLabel = 'Close dialog',
     className = '',
     classNames
 }: ModalProps) => {
     const titleId = useId();
     const descriptionId = useId();
+    const bodyRef = useRef<HTMLDivElement>(null);
+    const footerRef = useRef<HTMLDivElement>(null);
 
     const { containerRef } = useMenuBehavior<HTMLDivElement>({
         isOpen,
         onClose,
         mode: 'dialog',
         lockScroll: true,
-        closeOnEscape
+        closeOnEscape,
+        // Nothing returned leaves it to the first item, which is the × button.
+        initialFocus: () =>
+            initialFocus?.current ?? firstFocusable(bodyRef.current) ?? firstFocusable(footerRef.current)
     });
 
     if (!isOpen) return null;
+
+    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (!onEnter || event.key !== 'Enter' || event.defaultPrevented) return;
+        if (event.nativeEvent.isComposing || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+
+        const target = event.target as HTMLElement;
+        // React bubbles through portals: a dialog rendered inside this one's tree is
+        // not part of it, and its Return is its own.
+        if (!containerRef.current?.contains(target)) return;
+        if (target.isContentEditable || target.closest(ACTS_ON_ENTER)) return;
+
+        event.preventDefault();
+        onEnter();
+    };
 
     return createPortal(
         <div
@@ -111,6 +156,7 @@ export const Modal = ({
                 tabIndex={-1}
                 // The backdrop closes the dialog; clicks inside it must not bubble there.
                 onClick={(e) => e.stopPropagation()}
+                onKeyDown={handleKeyDown}
                 className={cn(
                     "w-full bg-card rounded-lg border border-border shadow-2xl",
                     "flex flex-col max-h-[calc(100vh-2rem)]",
@@ -148,13 +194,13 @@ export const Modal = ({
                 </div>
 
                 {children !== undefined && (
-                    <div className={cn("px-6 pb-6 overflow-y-auto flex-1 min-h-0 text-text-secondary", classNames?.body)}>
+                    <div ref={bodyRef} className={cn("px-6 pb-6 overflow-y-auto flex-1 min-h-0 text-text-secondary", classNames?.body)}>
                         {children}
                     </div>
                 )}
 
                 {footer && (
-                    <div className={cn(
+                    <div ref={footerRef} className={cn(
                         "flex items-center justify-end gap-3 px-6 py-4 border-t border-border bg-card-header rounded-b-lg",
                         classNames?.footer
                     )}>

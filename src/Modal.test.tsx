@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -85,9 +85,241 @@ describe('Modal', () => {
         unmount();
         expect(document.body.style.overflow).not.toBe('hidden');
     });
+
+    describe('focus on opening', () => {
+        // Opened by a click, like in an app: the trigger holds focus while the dialog renders.
+        const openWith = async (dialog: (isOpen: boolean) => ReactNode) => {
+            const Opener = () => {
+                const [open, setOpen] = useState(false);
+                return (
+                    <>
+                        <button type="button" onClick={() => setOpen(true)}>Open</button>
+                        {dialog(open)}
+                    </>
+                );
+            };
+            render(<Opener />);
+            await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+        };
+
+        it('starts in the first control of the body, not on the close button', async () => {
+            await openWith((open) => (
+                <Modal isOpen={open} onClose={() => {}} title="New user">
+                    <input aria-label="Username" />
+                </Modal>
+            ));
+            expect(screen.getByRole('textbox', { name: 'Username' })).toHaveFocus();
+        });
+
+        it('keeps the field that took focus itself, and still returns focus to the trigger', async () => {
+            const Harness = () => {
+                const [open, setOpen] = useState(false);
+                return (
+                    <>
+                        <button type="button" onClick={() => setOpen(true)}>Open</button>
+                        <Modal isOpen={open} onClose={() => setOpen(false)} title="New user">
+                            <input aria-label="First name" />
+                            <input aria-label="Username" autoFocus />
+                        </Modal>
+                    </>
+                );
+            };
+            render(<Harness />);
+            const trigger = screen.getByRole('button', { name: 'Open' });
+            await userEvent.click(trigger);
+            expect(screen.getByRole('textbox', { name: 'Username' })).toHaveFocus();
+
+            await userEvent.keyboard('{Escape}');
+            expect(trigger).toHaveFocus();
+        });
+
+        it('starts in the footer when the body has no control', async () => {
+            await openWith((open) => (
+                <Modal isOpen={open} onClose={() => {}} title="Saved" footer={<button type="button">Done</button>}>
+                    <p>All changes are stored.</p>
+                </Modal>
+            ));
+            expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus();
+        });
+
+        it('falls back to the close button when there is nothing else', async () => {
+            await openWith((open) => <Modal isOpen={open} onClose={() => {}} title="Saved" />);
+            expect(screen.getByRole('button', { name: /close dialog/i })).toHaveFocus();
+        });
+
+        it('starts where initialFocus points', async () => {
+            const Harness = ({ isOpen }: { isOpen: boolean }) => {
+                const ref = useRef<HTMLButtonElement>(null);
+                return (
+                    <Modal
+                        isOpen={isOpen}
+                        onClose={() => {}}
+                        title="Adopt"
+                        initialFocus={ref}
+                        footer={<button type="button" ref={ref}>Adopt</button>}
+                    >
+                        <input aria-label="Site" />
+                    </Modal>
+                );
+            };
+            await openWith((open) => <Harness isOpen={open} />);
+            expect(screen.getByRole('button', { name: 'Adopt' })).toHaveFocus();
+        });
+    });
+
+    it('leaves Escape to the dialog on top', async () => {
+        const closeOuter = vi.fn();
+        const closeInner = vi.fn();
+        const Harness = () => {
+            const [asking, setAsking] = useState(false);
+            return (
+                <>
+                    <Modal isOpen onClose={closeOuter} title="Edit user">
+                        <button type="button" onClick={() => setAsking(true)}>Ask</button>
+                    </Modal>
+                    <Modal isOpen={asking} onClose={closeInner} title="Discard your changes?" />
+                </>
+            );
+        };
+        render(<Harness />);
+        await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+        await userEvent.keyboard('{Escape}');
+        expect(closeInner).toHaveBeenCalledTimes(1);
+        expect(closeOuter).not.toHaveBeenCalled();
+    });
+
+    it('hands Escape back to the dialog below once the one on top is gone', async () => {
+        const closeOuter = vi.fn();
+        const Harness = () => {
+            const [asking, setAsking] = useState(true);
+            return (
+                <>
+                    <Modal isOpen onClose={closeOuter} title="Edit user" />
+                    <Modal isOpen={asking} onClose={() => setAsking(false)} title="Discard your changes?" />
+                </>
+            );
+        };
+        render(<Harness />);
+
+        await userEvent.keyboard('{Escape}');
+        expect(closeOuter).not.toHaveBeenCalled();
+        await userEvent.keyboard('{Escape}');
+        expect(closeOuter).toHaveBeenCalledTimes(1);
+    });
+
+    describe('onEnter', () => {
+        it('runs on Return in a field', async () => {
+            const onEnter = vi.fn();
+            render(
+                <Modal isOpen onClose={() => {}} title="Pick" onEnter={onEnter}>
+                    <input aria-label="Search" />
+                </Modal>
+            );
+            await userEvent.keyboard('{Enter}');
+            expect(onEnter).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves Return on a button to the button', async () => {
+            const onEnter = vi.fn();
+            const onCancel = vi.fn();
+            render(
+                <Modal isOpen onClose={() => {}} title="Pick" onEnter={onEnter}>
+                    <button type="button" onClick={onCancel}>Cancel</button>
+                </Modal>
+            );
+            await userEvent.keyboard('{Enter}');
+            expect(onCancel).toHaveBeenCalledTimes(1);
+            expect(onEnter).not.toHaveBeenCalled();
+        });
+
+        it('leaves Return to a control that used it', async () => {
+            const onEnter = vi.fn();
+            render(
+                <Modal isOpen onClose={() => {}} title="Pick" onEnter={onEnter}>
+                    <input aria-label="Search" onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
+                </Modal>
+            );
+            await userEvent.keyboard('{Enter}');
+            expect(onEnter).not.toHaveBeenCalled();
+        });
+
+        it('ignores Return with a modifier and in a textarea', async () => {
+            const onEnter = vi.fn();
+            render(
+                <Modal isOpen onClose={() => {}} title="Pick" onEnter={onEnter}>
+                    <input aria-label="Search" />
+                    <textarea aria-label="Note" />
+                </Modal>
+            );
+            await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+            await userEvent.click(screen.getByRole('textbox', { name: 'Note' }));
+            await userEvent.keyboard('{Enter}');
+            expect(onEnter).not.toHaveBeenCalled();
+        });
+    });
 });
 
 describe('ConfirmDialog', () => {
+    const openConfirm = async (props: Partial<Parameters<typeof ConfirmDialog>[0]>) => {
+        const onConfirm = vi.fn();
+        const onClose = vi.fn();
+        const Opener = () => {
+            const [open, setOpen] = useState(false);
+            return (
+                <>
+                    <button type="button" onClick={() => setOpen(true)}>Open</button>
+                    <ConfirmDialog
+                        isOpen={open}
+                        onClose={onClose}
+                        onConfirm={onConfirm}
+                        title="Question"
+                        confirmLabel="Go"
+                        {...props}
+                    />
+                </>
+            );
+        };
+        render(<Opener />);
+        await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+        return { onConfirm, onClose };
+    };
+
+    it('confirms on Return when the action is harmless', async () => {
+        const { onConfirm, onClose } = await openConfirm({ variant: 'primary' });
+        expect(screen.getByRole('button', { name: 'Go' })).toHaveFocus();
+
+        await userEvent.keyboard('{Enter}');
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('cancels on Return when the action is dangerous', async () => {
+        const { onConfirm, onClose } = await openConfirm({ variant: 'danger' });
+        expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+        await userEvent.keyboard('{Enter}');
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it('focuses the one button of a notice', async () => {
+        const { onConfirm } = await openConfirm({ variant: 'danger', cancelLabel: null, confirmLabel: 'OK' });
+        expect(screen.getByRole('button', { name: 'OK' })).toHaveFocus();
+
+        await userEvent.keyboard('{Enter}');
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores Escape while the answer is being carried out', async () => {
+        const onClose = vi.fn();
+        render(
+            <ConfirmDialog isOpen onClose={onClose} onConfirm={() => {}} title="Delete client?" isConfirming />
+        );
+        await userEvent.keyboard('{Escape}');
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
     it('offers exactly cancel and confirm', () => {
         render(
             <ConfirmDialog isOpen onClose={() => {}} onConfirm={() => {}} title="Delete client?" />

@@ -497,16 +497,28 @@ focus returns to whatever opened it.
 - `footer` — actions, pinned below the body
 - `size`: `sm` | `md` | `lg` | `xl` | `full`
 - `closeOnOverlayClick` (default `true`) — turn it off for a form with unsaved input
+- `closeOnEscape` (default `true`) — turn it off only where dismissing is the decision itself
 - `hideCloseButton`, `closeLabel`
+- `initialFocus` — a ref to the element that takes focus on opening
+- `onEnter` — Return anywhere in the dialog runs the primary action, for a dialog that is
+  no `<form>` (a choice, a picker). Not on buttons, links and textareas, and not when a
+  control has used the key already
+
+Focus starts in a field with `autoFocus`, otherwise in the first control of the body, then
+the footer; the × button takes it only when there is nothing else. Escape belongs to the
+dialog on top: a confirmation opened over a dialog closes by itself, and so does a menu
+opened inside one.
 
 #### `ConfirmDialog`
 
-A `Modal` with the two buttons every confirmation needs.
+A `Modal` with the two buttons every confirmation needs. Return answers through the button
+that has focus on opening: Confirm for `primary`, **Cancel for `danger`** — confirming
+something destructive takes Tab first.
 
 - `onConfirm`, `confirmLabel`, `cancelLabel`
 - `cancelLabel={null}` — drops Cancel, for a notice with nothing to decide
 - `variant`: `primary` | `danger`
-- `isConfirming` — spinner on confirm, both buttons blocked
+- `isConfirming` — spinner on confirm, both buttons blocked, Escape and backdrop ignored
 
 #### `ConfirmProvider` / `useConfirm`
 

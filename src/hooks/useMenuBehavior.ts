@@ -1,13 +1,19 @@
-import { useCallback, useEffect, useRef, RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, RefObject } from 'react';
+import { FOCUSABLE_SELECTOR } from './focusable';
 
-const FOCUSABLE_SELECTOR = [
-    'a[href]',
-    'button:not([disabled])',
-    'input:not([disabled])',
-    'select:not([disabled])',
-    'textarea:not([disabled])',
-    '[tabindex]:not([tabindex="-1"])'
-].join(', ');
+const activeElement = (): HTMLElement | null =>
+    typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
+
+/**
+ * Every open menu and dialog, in the order they opened. Escape belongs to the last
+ * one alone: a confirmation over a dialog, or a menu inside one, closes by itself and
+ * leaves the surface behind it open.
+ *
+ * Module state, because the listeners all sit on `document`, and `stopPropagation`
+ * does not stop a second listener on the same node -- every open surface used to see
+ * the same Escape and close at once.
+ */
+const openStack: object[] = [];
 
 export type MenuBehaviorMode = 'menu' | 'dialog';
 
@@ -33,6 +39,11 @@ export interface UseMenuBehaviorOptions {
      * still offer a visible way out.
      */
     closeOnEscape?: boolean;
+    /**
+     * Where focus goes on opening, in place of the first item. Return nothing to fall
+     * back to the first item. Read once, when the menu opens.
+     */
+    initialFocus?: () => HTMLElement | null | undefined;
 }
 
 /**
@@ -47,11 +58,27 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
     triggerRef,
     closeOnViewportChange = false,
     lockScroll = false,
-    closeOnEscape = true
+    closeOnEscape = true,
+    initialFocus
 }: UseMenuBehaviorOptions) => {
     const containerRef = useRef<T>(null);
-    const previouslyFocused = useRef<HTMLElement | null>(null);
     const hasBeenOpen = useRef(false);
+    const stackEntry = useRef({});
+
+    // Read on opening only; kept current so an inline function does not re-run the
+    // effect that moves focus, which would pull it back on every render.
+    const initialFocusRef = useRef(initialFocus);
+    useEffect(() => {
+        initialFocusRef.current = initialFocus;
+    });
+
+    // The element focus returns to. Taken while rendering, not in an effect: a child's
+    // `autoFocus` runs before any effect of this hook, and by then the element that had
+    // focus when the menu opened is no longer the one that has it.
+    const [opener, setOpener] = useState(() => ({ isOpen, element: isOpen ? activeElement() : null }));
+    if (opener.isOpen !== isOpen) {
+        setOpener({ isOpen, element: isOpen ? activeElement() : opener.element });
+    }
 
     const getItems = useCallback((): HTMLElement[] => {
         const container = containerRef.current;
@@ -65,14 +92,31 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
         return Array.from(nodes).filter(el => !el.hasAttribute('disabled'));
     }, []);
 
-    // Remember the trigger and move focus into the menu.
+    // Move focus into the menu -- unless a child has taken it already through
+    // `autoFocus`, which named the field the content wants to start in.
     useEffect(() => {
         if (!isOpen) return;
 
-        previouslyFocused.current = document.activeElement as HTMLElement | null;
-        const items = getItems();
-        (items[0] ?? containerRef.current)?.focus();
+        const container = containerRef.current;
+        const focused = activeElement();
+        if (container && focused && focused !== container && container.contains(focused)) return;
+
+        (initialFocusRef.current?.() ?? getItems()[0] ?? container)?.focus();
     }, [isOpen, getItems]);
+
+    // Its place among the open surfaces. Bound to `isOpen` alone: an effect that also
+    // depended on `onClose` would leave and re-enter the stack on every render with a
+    // new callback, and the surface behind would end up on top.
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const entry = stackEntry.current;
+        openStack.push(entry);
+        return () => {
+            const index = openStack.lastIndexOf(entry);
+            if (index !== -1) openStack.splice(index, 1);
+        };
+    }, [isOpen]);
 
     // Restore focus when the menu closes, but never steal it back on unmount of
     // a component that was already gone from the page.
@@ -89,7 +133,7 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
         if (!hasBeenOpen.current) return;
         hasBeenOpen.current = false;
 
-        const target = triggerRef?.current ?? previouslyFocused.current;
+        const target = triggerRef?.current ?? opener.element;
         if (target?.isConnected) target.focus();
         // Only react to the open→closed transition.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,6 +164,8 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
 
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
+                // Only the surface on top answers; the one it was opened over waits.
+                if (openStack[openStack.length - 1] !== stackEntry.current) return;
                 // Swallowed either way: a dialog that ignores Escape must not let it
                 // through to whatever opened it, or the surface behind closes instead.
                 event.stopPropagation();
