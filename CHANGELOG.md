@@ -1,3 +1,37 @@
+## [4.13.0](https://github.com/stefgo/react-ui-components/compare/v4.12.1...v4.13.0) (2026-12-15)
+
+### Dependency updates
+
+- Locked dependencies refreshed to the newest versions their ranges allow
+- `tailwind-merge` 3.7.1 → 3.7.3
+
+### Dialogs answer to Return, and Escape closes only the one on top
+
+- **Focus no longer starts on the × button.** A dialog opens in a field with `autoFocus`,
+  otherwise in the first control of its body, then of its footer. Before, every dialog
+  focused its × button, so a Return right after opening closed it — and an `autoFocus` in
+  the content was taken over by the × before anyone could type.
+- **`ConfirmDialog` and `useConfirm()` answer to Return.** A `primary` question focuses
+  Confirm, so Return confirms. A `danger` one focuses Cancel: Return cancels, and confirming
+  takes Tab first. A notice (`alert()`) focuses its one button.
+- **Escape belongs to the surface on top.** A confirmation opened over a dialog, or a menu
+  opened inside one, closes by itself; the dialog behind stays. Before, both closed.
+- **`ConfirmDialog` ignores Escape while `isConfirming`**, like the backdrop.
+- New `Modal` props: `initialFocus` (a ref to the element that starts with focus) and
+  `onEnter` (Return runs the primary action, for a dialog that is no `<form>`).
+
+Nothing to change in a consumer. Check dialogs that relied on focus starting on the ×,
+and any `danger` confirmation a test answers with Return.
+
+### Features
+
+* Let dialogs answer to Return and give Escape to the one on top ([216ea5c](https://github.com/stefgo/react-ui-components/commit/216ea5c31e357c40b7830f02fabdafd77b8b4d66))
+
+### Bug Fixes
+
+* **deps:** lock file maintenance ([#15](https://github.com/stefgo/react-ui-components/issues/15)) ([89977da](https://github.com/stefgo/react-ui-components/commit/89977da1dffa8a8019c1bdc396f5d6e2ebef84a4))
+* **deps:** update dependency tailwind-merge to v3.7.3 ([#17](https://github.com/stefgo/react-ui-components/issues/17)) ([ecf68d8](https://github.com/stefgo/react-ui-components/commit/ecf68d8a1f30cc05f4e273f5fbdd9d9b4e9163f3))
+
 ## [4.12.1](https://github.com/stefgo/react-ui-components/compare/v4.12.0...v4.12.1) (2026-11-29)
 
 ### Dependency updates
