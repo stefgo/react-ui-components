@@ -73,7 +73,7 @@ The preset does three things: adds the library's dist files to Tailwind's `conte
 
 | Module | Owns |
 | --- | --- |
-| `hooks/useMenuBehavior.ts` | outside click, Escape, focus movement, focus trap, focus restoration, scroll lock. Used by `ActionMenu`, `UserMenu`, `MobileMoreSheet` and `Modal`. |
+| `hooks/useMenuBehavior.ts` | outside click, Escape, focus movement, focus trap, focus restoration, scroll lock -- and which open surface Escape belongs to (the last one opened). Used by `ActionMenu`, `UserMenu`, `MobileMoreSheet` and `Modal`. `hooks/focusable.ts` holds the selector it walks, internal. |
 | `hooks/usePopoverPosition.ts` | measuring a floating element and keeping it in the viewport, before paint. Used by `ActionMenu` and `Tooltip`. |
 | `hooks/useControllableState.ts` | controlled vs. uncontrolled, for every such state. |
 | `CollapsibleRegion.tsx` | the open/close animation of a disclosure, without its trigger. Used by `Collapsible` and `EntityHeader`. |

@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useRef } from 'react';
 import { Button } from './Button';
 import { Modal, type ModalClassNames, type ModalSize } from './Modal';
 
@@ -31,6 +31,11 @@ export interface ConfirmDialogProps {
  * It exists because consumers kept rebuilding exactly this — and their versions
  * had no `role="dialog"`, no focus trap and no Escape handling. The narrow API
  * is the point: there is nothing here to get wrong.
+ *
+ * Return answers through the button that has focus on opening. For `primary`
+ * that is Confirm: the question is a formality, and Return is the quick yes. For
+ * `danger` it is Cancel, so a reflexive Return destroys nothing — confirming takes
+ * Tab first, or the mouse. A notice without Cancel focuses its one button.
  */
 export const ConfirmDialog = ({
     isOpen,
@@ -46,35 +51,45 @@ export const ConfirmDialog = ({
     size = 'sm',
     className,
     classNames
-}: ConfirmDialogProps) => (
-    <Modal
-        isOpen={isOpen}
-        onClose={onClose}
-        title={title}
-        description={description}
-        size={size}
-        // A confirmation is a question. Dismissing it by clicking beside it is
-        // the same answer as Cancel, so there is nothing to protect here.
-        closeOnOverlayClick={!isConfirming}
-        className={className}
-        classNames={classNames}
-        footer={
-            <>
-                {cancelLabel !== null && (
-                    <Button variant="secondary" onClick={onClose} disabled={isConfirming}>
-                        {cancelLabel}
+}: ConfirmDialogProps) => {
+    const cancelRef = useRef<HTMLButtonElement>(null);
+    const confirmRef = useRef<HTMLButtonElement>(null);
+    const hasCancel = cancelLabel !== null;
+
+    return (
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            title={title}
+            description={description}
+            size={size}
+            // A confirmation is a question. Dismissing it by clicking beside it is
+            // the same answer as Cancel, so there is nothing to protect here --
+            // except while the answer is already being carried out.
+            closeOnOverlayClick={!isConfirming}
+            closeOnEscape={!isConfirming}
+            initialFocus={variant === 'danger' && hasCancel ? cancelRef : confirmRef}
+            className={className}
+            classNames={classNames}
+            footer={
+                <>
+                    {hasCancel && (
+                        <Button ref={cancelRef} variant="secondary" onClick={onClose} disabled={isConfirming}>
+                            {cancelLabel}
+                        </Button>
+                    )}
+                    <Button
+                        ref={confirmRef}
+                        variant={variant === 'danger' ? 'danger' : 'primary'}
+                        onClick={onConfirm}
+                        isLoading={isConfirming}
+                    >
+                        {confirmLabel}
                     </Button>
-                )}
-                <Button
-                    variant={variant === 'danger' ? 'danger' : 'primary'}
-                    onClick={onConfirm}
-                    isLoading={isConfirming}
-                >
-                    {confirmLabel}
-                </Button>
-            </>
-        }
-    >
-        {children}
-    </Modal>
-);
+                </>
+            }
+        >
+            {children}
+        </Modal>
+    );
+};
