@@ -1,3 +1,22 @@
+## [4.13.1](https://github.com/stefgo/react-ui-components/compare/v4.13.0...v4.13.1) (2026-12-27)
+
+### Dialogs keep what was typed
+
+- `closeOnOverlayClick={false}` had no effect: a click beside the dialog closed it all the same,
+  and unsaved input was gone.
+- A click in a confirmation also closed the dialog it was opened over.
+- Selecting text in a field and letting go of the mouse beside the dialog closed it.
+- When a confirmation and the dialog below it closed at the same moment, the page behind could no
+  longer be scrolled until it was reloaded.
+
+`useMenuBehavior` has a new option `closeOnOutsidePress` (default `true`) for surfaces whose own
+backdrop decides about closing.
+
+### Bug Fixes
+
+* Let only the backdrop close a dialog ([fa41413](https://github.com/stefgo/react-ui-components/commit/fa4141312be8b0761d6c297d60e58ade0c19d0c9))
+* Unlock the page when two dialogs close at once ([20ade1b](https://github.com/stefgo/react-ui-components/commit/20ade1b82d4faf28f89d61bad85fe19fa651dda7))
+
 ## [4.13.0](https://github.com/stefgo/react-ui-components/compare/v4.12.1...v4.13.0) (2026-12-15)
 
 ### Dependency updates
