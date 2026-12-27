@@ -15,6 +15,25 @@ const activeElement = (): HTMLElement | null =>
  */
 const openStack: object[] = [];
 
+/**
+ * How many open surfaces keep the page from scrolling, and what the page had before the
+ * first of them. Counted, because surfaces do not close in the reverse order they opened:
+ * two that close at once would each restore what they found, and the one on top found the
+ * lock of the one below -- the page stayed locked for good.
+ */
+let scrollLocks = 0;
+let unlockedOverflow = '';
+
+const lockPageScroll = (): (() => void) => {
+    if (scrollLocks++ === 0) {
+        unlockedOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+    }
+    return () => {
+        if (--scrollLocks === 0) document.body.style.overflow = unlockedOverflow;
+    };
+};
+
 export type MenuBehaviorMode = 'menu' | 'dialog';
 
 export interface UseMenuBehaviorOptions {
@@ -235,9 +254,7 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
     useEffect(() => {
         if (!isOpen || !lockScroll) return;
 
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => { document.body.style.overflow = previous; };
+        return lockPageScroll();
     }, [isOpen, lockScroll]);
 
     return { containerRef };

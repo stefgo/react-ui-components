@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState, type ReactNode } from 'react';
@@ -164,6 +164,37 @@ describe('Modal', () => {
 
         unmount();
         expect(document.body.style.overflow).not.toBe('hidden');
+    });
+
+    describe('the page behind two dialogs', () => {
+        const Harness = ({ outer, inner }: { outer: boolean; inner: boolean }) => (
+            <>
+                <Modal isOpen={outer} onClose={() => {}} title="Edit user" />
+                <Modal isOpen={inner} onClose={() => {}} title="Discard your changes?" />
+            </>
+        );
+
+        afterEach(() => { document.body.style.overflow = ''; });
+
+        it('scrolls again when both close at once', () => {
+            document.body.style.overflow = 'scroll';
+            const { rerender } = render(<Harness outer inner={false} />);
+            rerender(<Harness outer inner />);
+            rerender(<Harness outer={false} inner={false} />);
+            expect(document.body.style.overflow).toBe('scroll');
+        });
+
+        it.each([
+            ['the one on top', { outer: true, inner: false }],
+            ['the one below', { outer: false, inner: true }]
+        ])('stays locked while only %s has closed', (_name, left) => {
+            const { rerender } = render(<Harness outer inner={false} />);
+            rerender(<Harness outer inner />);
+            rerender(<Harness {...left} />);
+            expect(document.body.style.overflow).toBe('hidden');
+            rerender(<Harness outer={false} inner={false} />);
+            expect(document.body.style.overflow).toBe('');
+        });
     });
 
     describe('focus on opening', () => {
