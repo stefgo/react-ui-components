@@ -40,6 +40,12 @@ export interface UseMenuBehaviorOptions {
      */
     closeOnEscape?: boolean;
     /**
+     * A press outside the container closes. Turn it off for a surface with a backdrop of
+     * its own, which then decides alone: this listener knows neither the backdrop's rule
+     * nor that a press may have landed in a dialog lying on top.
+     */
+    closeOnOutsidePress?: boolean;
+    /**
      * Where focus goes on opening, in place of the first item. Return nothing to fall
      * back to the first item. Read once, when the menu opens.
      */
@@ -59,6 +65,7 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
     closeOnViewportChange = false,
     lockScroll = false,
     closeOnEscape = true,
+    closeOnOutsidePress = true,
     initialFocus
 }: UseMenuBehaviorOptions) => {
     const containerRef = useRef<T>(null);
@@ -141,7 +148,7 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
 
     // Outside click – registered only while open, so a closed menu costs nothing.
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen || !closeOnOutsidePress) return;
 
         const handlePointerDown = (event: MouseEvent | TouchEvent) => {
             const target = event.target as Node;
@@ -156,7 +163,7 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
             document.removeEventListener('mousedown', handlePointerDown);
             document.removeEventListener('touchstart', handlePointerDown);
         };
-    }, [isOpen, onClose, triggerRef]);
+    }, [isOpen, onClose, triggerRef, closeOnOutsidePress]);
 
     // Keyboard handling.
     useEffect(() => {

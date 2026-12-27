@@ -9,3 +9,13 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Dialogs keep what was typed
+
+- `closeOnOverlayClick={false}` had no effect: a click beside the dialog closed it all the same,
+  and unsaved input was gone.
+- A click in a confirmation also closed the dialog it was opened over.
+- Selecting text in a field and letting go of the mouse beside the dialog closed it.
+
+`useMenuBehavior` has a new option `closeOnOutsidePress` (default `true`) for surfaces whose own
+backdrop decides about closing.

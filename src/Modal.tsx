@@ -109,6 +109,9 @@ export const Modal = ({
     const descriptionId = useId();
     const bodyRef = useRef<HTMLDivElement>(null);
     const footerRef = useRef<HTMLDivElement>(null);
+    // Whether the press began on the backdrop. Selecting text in a field and letting go
+    // beside the dialog ends in a click on the backdrop as well.
+    const pressedBackdrop = useRef(false);
 
     const { containerRef } = useMenuBehavior<HTMLDivElement>({
         isOpen,
@@ -116,6 +119,8 @@ export const Modal = ({
         mode: 'dialog',
         lockScroll: true,
         closeOnEscape,
+        // The backdrop below decides, and only it knows `closeOnOverlayClick`.
+        closeOnOutsidePress: false,
         // Nothing returned leaves it to the first item, which is the × button.
         initialFocus: () =>
             initialFocus?.current ?? firstFocusable(bodyRef.current) ?? firstFocusable(footerRef.current)
@@ -145,7 +150,10 @@ export const Modal = ({
             )}
             // conventions: mouse-only — the backdrop is a shortcut for the ×
             // button, and useMenuBehavior closes the dialog on Escape.
-            onClick={closeOnOverlayClick ? onClose : undefined}
+            onMouseDown={(e) => { pressedBackdrop.current = e.target === e.currentTarget; }}
+            onClick={(e) => {
+                if (closeOnOverlayClick && pressedBackdrop.current && e.target === e.currentTarget) onClose();
+            }}
         >
             <div
                 ref={containerRef}

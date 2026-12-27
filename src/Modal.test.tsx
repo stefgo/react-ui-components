@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState, type ReactNode } from 'react';
 import { Modal } from './Modal';
@@ -58,6 +58,86 @@ describe('Modal', () => {
 
         await userEvent.click(screen.getByRole('button', { name: /close dialog/i }));
         expect(onClose).toHaveBeenCalled();
+    });
+
+    describe('the backdrop', () => {
+        const backdrop = () => screen.getAllByRole('dialog')[0].parentElement!;
+
+        it('closes the dialog, once per click', async () => {
+            const onClose = vi.fn();
+            render(<Modal isOpen onClose={onClose} title="Delete client" />);
+
+            await userEvent.click(backdrop());
+            expect(onClose).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves the dialog open when closing on it is turned off', async () => {
+            const onClose = vi.fn();
+            render(<Modal isOpen onClose={onClose} title="New user" closeOnOverlayClick={false} />);
+
+            await userEvent.click(backdrop());
+            expect(onClose).not.toHaveBeenCalled();
+        });
+
+        it('does not take a press that began inside for a click on it', () => {
+            const onClose = vi.fn();
+            render(
+                <Modal isOpen onClose={onClose} title="Pick">
+                    <input aria-label="Search" />
+                </Modal>
+            );
+
+            // What a browser sends when text is selected past the edge of the dialog.
+            fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Search' }));
+            fireEvent.mouseUp(backdrop());
+            fireEvent.click(backdrop());
+            expect(onClose).not.toHaveBeenCalled();
+        });
+
+        it('keeps the dialog below open while one on top is answered', async () => {
+            const closeOuter = vi.fn();
+            const onConfirm = vi.fn();
+            const Harness = () => {
+                const [asking, setAsking] = useState(true);
+                return (
+                    <>
+                        <Modal isOpen onClose={closeOuter} title="Edit user" />
+                        <ConfirmDialog
+                            isOpen={asking}
+                            onClose={() => setAsking(false)}
+                            onConfirm={() => { onConfirm(); setAsking(false); }}
+                            title="Discard?"
+                        />
+                    </>
+                );
+            };
+            render(<Harness />);
+
+            await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+            expect(onConfirm).toHaveBeenCalledTimes(1);
+            expect(closeOuter).not.toHaveBeenCalled();
+        });
+
+        it('leaves a confirmation alone while its answer is carried out', async () => {
+            const onClose = vi.fn();
+            render(<ConfirmDialog isOpen isConfirming onClose={onClose} onConfirm={() => {}} title="Delete?" />);
+
+            await userEvent.click(backdrop());
+            expect(onClose).not.toHaveBeenCalled();
+        });
+
+        it('leaves the dialog open on a press elsewhere, such as on a toast', async () => {
+            const onClose = vi.fn();
+            render(
+                <>
+                    <Modal isOpen onClose={onClose} title="Edit user" />
+                    <button type="button">Dismiss message</button>
+                </>
+            );
+
+            await userEvent.click(screen.getByRole('button', { name: 'Dismiss message', hidden: true }));
+            expect(onClose).not.toHaveBeenCalled();
+        });
     });
 
     it('leaves out the close button when asked', () => {
