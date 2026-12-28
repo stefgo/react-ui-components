@@ -224,6 +224,17 @@ export const useMenuBehavior = <T extends HTMLElement = HTMLDivElement>({
                 // Dialog: keep focus inside.
                 const first = items[0];
                 const last = items[items.length - 1];
+                const active = document.activeElement;
+                // A click on plain text leaves the focus on the dialog itself, one beside it on
+                // the page. Tab would go on from there, past the dialog. Only the surface on top
+                // fetches it back; the one behind has its focus elsewhere on purpose.
+                const onTop = openStack[openStack.length - 1] === stackEntry.current;
+                const container = containerRef.current;
+                if (onTop && (active === container || !container?.contains(active))) {
+                    event.preventDefault();
+                    (event.shiftKey ? last : first).focus();
+                    return;
+                }
                 if (event.shiftKey && document.activeElement === first) {
                     event.preventDefault();
                     last.focus();

@@ -151,6 +151,8 @@ export const Modal = ({
             // conventions: mouse-only — the backdrop is a shortcut for the ×
             // button, and useMenuBehavior closes the dialog on Escape.
             onMouseDown={(e) => { pressedBackdrop.current = e.target === e.currentTarget; }}
+            // Released inside, the browser still reports a click on the backdrop.
+            onMouseUp={(e) => { if (e.target !== e.currentTarget) pressedBackdrop.current = false; }}
             onClick={(e) => {
                 if (closeOnOverlayClick && pressedBackdrop.current && e.target === e.currentTarget) onClose();
             }}

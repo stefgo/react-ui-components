@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState, type ReactNode } from 'react';
 import { Modal } from './Modal';
@@ -60,6 +60,51 @@ describe('Modal', () => {
         expect(onClose).toHaveBeenCalled();
     });
 
+    describe('Tab with the focus on none of its elements', () => {
+        const open = () => render(
+            <>
+                <button type="button">Page</button>
+                <Modal isOpen onClose={() => {}} title="Edit user" footer={<button type="button">Save</button>}>
+                    <p>Some text</p>
+                </Modal>
+            </>
+        );
+        const leave = () => act(() => (document.activeElement as HTMLElement).blur());
+
+        it('enters the dialog at its start, and backwards at its end', async () => {
+            open();
+            leave();
+            await userEvent.tab();
+            expect(screen.getByRole('button', { name: 'Close dialog' })).toHaveFocus();
+            leave();
+            await userEvent.tab({ shift: true });
+            expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+        });
+
+        it('stays inside after a click on its text', async () => {
+            open();
+            await userEvent.click(screen.getByText('Some text'));
+            expect(screen.getByRole('dialog')).toHaveFocus();
+            await userEvent.tab({ shift: true });
+            expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+        });
+
+        it('leaves the focus to the dialog on top', async () => {
+            render(
+                <>
+                    <Modal isOpen onClose={() => {}} title="Below"><button type="button">Below</button></Modal>
+                    <Modal isOpen onClose={() => {}} title="Above" hideCloseButton>
+                        <button type="button">First</button>
+                        <button type="button">Second</button>
+                    </Modal>
+                </>
+            );
+            expect(screen.getByRole('button', { name: 'First' })).toHaveFocus();
+            await userEvent.tab();
+            expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus();
+        });
+    });
+
     describe('the backdrop', () => {
         const backdrop = () => screen.getAllByRole('dialog')[0].parentElement!;
 
@@ -90,6 +135,17 @@ describe('Modal', () => {
             // What a browser sends when text is selected past the edge of the dialog.
             fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Search' }));
             fireEvent.mouseUp(backdrop());
+            fireEvent.click(backdrop());
+            expect(onClose).not.toHaveBeenCalled();
+        });
+
+        it('does not take a press that ended inside for a click on it', () => {
+            const onClose = vi.fn();
+            render(<Modal isOpen onClose={onClose} title="Pick" />);
+
+            // A browser reports the click where the press and the release have an element in common.
+            fireEvent.mouseDown(backdrop());
+            fireEvent.mouseUp(screen.getByRole('dialog'));
             fireEvent.click(backdrop());
             expect(onClose).not.toHaveBeenCalled();
         });
